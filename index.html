@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SFSS Room Booking Prototype</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=Rubik:wght@400;500;600&display=swap">
+<style>
+:root{
+  /* Layout: demo controls on top, four tabs, one working view. The QR tab pairs a printed table sheet with a phone screen. */
+  --bg:#f5f2f1; --surface:#ffffff; --surface2:#faf6f5; --fg:#231f20; --muted:#6b6264; --line:#e3dad9;
+  --accent:#a6192e; --accent-fg:#ffffff; --accent-soft:#f7e4e6;
+  --free:#d9eed9; --free-ink:#25692a; --taken:#efc4c4; --taken-ink:#8a2a2a; --past:#ebe8e8; --sel:#1d4f9f; --sel-bg:#cfe0fb;
+  --ok:#25692a; --ok-bg:#dff0df; --warn:#7a4f00; --warn-bg:#fdecc8; --info:#1d4f9f; --info-bg:#dce8fb; --bad:#8a2a2a; --bad-bg:#f6d9d9;
+  --bar:#0c0c0c;--paper:#ffffff; --ink:#151112; --bezel:#1c1819;
+  --font:'Rubik',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#171314; --surface:#221d1e; --surface2:#2a2425; --fg:#f1eae9; --muted:#a79b9d; --line:#3a3234;
+  --accent:#c8374f; --accent-fg:#ffffff; --accent-soft:#3b1e24;
+  --free:#1f3b21; --free-ink:#8fd194; --taken:#4a2427; --taken-ink:#f0a5a5; --past:#2d2829; --sel:#7fb0ff; --sel-bg:#1d3355;
+  --ok:#8fd194; --ok-bg:#1f3b21; --warn:#f2c46d; --warn-bg:#41330f; --info:#8fb6ff; --info-bg:#1d3355; --bad:#f0a5a5; --bad-bg:#4a2427;
+  color-scheme: dark; } }
+:root[data-theme="dark"]{
+  --bg:#171314; --surface:#221d1e; --surface2:#2a2425; --fg:#f1eae9; --muted:#a79b9d; --line:#3a3234;
+  --accent:#c8374f; --accent-fg:#ffffff; --accent-soft:#3b1e24;
+  --free:#1f3b21; --free-ink:#8fd194; --taken:#4a2427; --taken-ink:#f0a5a5; --past:#2d2829; --sel:#7fb0ff; --sel-bg:#1d3355;
+  --ok:#8fd194; --ok-bg:#1f3b21; --warn:#f2c46d; --warn-bg:#41330f; --info:#8fb6ff; --info-bg:#1d3355; --bad:#f0a5a5; --bad-bg:#4a2427;
+  color-scheme: dark; }
+
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.5;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px;padding-top:16px}
+h1,h2,h3{margin:0;font-weight:600;text-wrap:balance}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--bar);color:#fff;border-radius:6px;padding:14px 18px}
+.crumb{display:flex;justify-content:space-between;border-bottom:1px solid var(--info);padding:0 4px 8px;font-size:.9rem;text-transform:uppercase;letter-spacing:.02em}
+.crumb a{color:var(--accent);text-decoration:none}
+.crumb span{color:var(--fg)}
+.ph{font-size:1.5rem;font-weight:600;text-transform:uppercase;margin:6px 0 0}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px 28px;align-items:start}
+.field.b label,.field.b .lt{font-weight:600;font-size:.9rem}
+.up{text-transform:uppercase;letter-spacing:.03em;font-weight:500}
+.top h1{font-size:1.25rem;letter-spacing:.01em}
+.tag{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;border:1px solid currentColor;border-radius:3px;padding:2px 7px;opacity:.9}
+.top p{margin:0;margin-left:auto;font-size:.85rem;opacity:.9}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:6px}
+.demo{border-style:dashed}
+.dbar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:8px 14px}
+.dtag{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;background:var(--info-bg);color:var(--info);border-radius:3px;padding:2px 8px;font-weight:500}
+.dclock{display:flex;align-items:baseline;gap:8px;margin-right:auto}
+.dclock small{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em}
+.dclock .t{font-family:var(--mono);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.dpanel[hidden]{display:none}
+.dpanel{padding:12px 14px 14px;border-top:1px dashed var(--line);display:flex;flex-direction:column;gap:10px}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;min-width:0}
+.grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.grp label,.grp .lab{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:2px}
+.btn{background:var(--surface2);border:1px solid var(--line);border-radius:4px;padding:6px 12px;min-height:34px}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg);font-weight:500}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.primary[disabled]{opacity:.45;cursor:not-allowed;filter:none}
+.btn.small{padding:3px 9px;min-height:28px;font-size:.85rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.seg button{border:0;background:var(--surface2);padding:6px 12px;min-height:34px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.note{grid-column:1/-1;margin:0;color:var(--muted);font-size:.85rem}
+
+#view{display:flex;flex-direction:column;gap:16px}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:10px 14px;font-weight:500;color:var(--muted);position:relative}
+.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent)}
+.badge{background:var(--accent);color:var(--accent-fg);border-radius:10px;font-size:.72rem;padding:1px 7px;margin-left:6px}
+
+.two{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+.pad{padding:18px}
+.stack{display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:.8rem;font-weight:500}
+input[type=text]{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:38px;width:100%;font:inherit;color:inherit}
+.vt{display:flex;gap:8px;align-items:center;font-size:.9rem;text-transform:uppercase}
+.vt button{background:none;border:0;padding:0;font:inherit;text-transform:uppercase;color:var(--accent);cursor:pointer}
+.vt button[aria-pressed="true"]{color:var(--fg);font-weight:600;cursor:default}
+.floors{display:flex;gap:6px;flex-wrap:wrap}
+.floors button{background:var(--accent);color:var(--accent-fg);border:0;border-radius:2px;padding:7px 14px;text-transform:uppercase;font-weight:500;font-size:.85rem}
+.floors button[disabled]{opacity:.55;cursor:not-allowed}
+.floors button.on{background:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.mapbox{max-width:640px;width:100%;margin:0 auto}
+.mapbox svg{width:100%;height:auto;display:block}
+.rm text{fill:var(--fg);pointer-events:none}
+.rm rect{stroke-width:1.5}
+.rm.st-avail rect{fill:var(--free);stroke:var(--free-ink)}
+.rm.st-partial rect{fill:var(--warn-bg);stroke:var(--warn)}
+.rm.st-unavail rect{fill:var(--taken);stroke:var(--taken-ink)}
+.rm.st-none rect{fill:var(--surface2);stroke:var(--line)}
+.rm.st-none text{fill:var(--muted)}
+.rm[data-act]{cursor:pointer}
+.rm[data-act]:hover rect{filter:brightness(.94)}
+.listbox{border:1px solid var(--line);border-radius:4px}
+.fine{border-top:1px solid var(--line);padding-top:10px;line-height:1.7}
+.chk{display:flex;align-items:center;gap:8px;font-size:.9rem}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.res{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
+.res:last-child{border-bottom:0}
+select{background:var(--surface);border:1px solid var(--line);border-radius:4px;padding:8px 10px;min-height:38px;width:100%}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.msg{padding:10px 12px;border-radius:4px;background:var(--surface2);border:1px solid var(--line);font-size:.88rem}
+.msg.warn{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.8rem;color:var(--muted)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}
+
+.grid{max-height:440px;overflow-y:auto;border:1px solid var(--line);border-radius:4px}
+.row{display:grid;grid-template-columns:64px 1fr;min-height:24px}
+.row .lbl{font-size:.78rem;color:var(--muted);text-align:right;padding-right:10px;font-variant-numeric:tabular-nums;border-right:1px solid var(--line);display:flex;justify-content:flex-end;align-items:flex-start;padding-top:2px}
+.row .lbl.h{color:var(--fg);font-weight:500}
+.slot{border:0;border-top:1px dotted var(--line);border-radius:0;padding:0;min-height:24px;text-align:left;padding-left:10px;font-size:.75rem}
+.row.hr .slot{border-top:1px solid var(--line)}
+.slot.free{background:var(--free);color:var(--free-ink)}
+.slot.free:hover{filter:brightness(.95)}
+.slot.taken{background:var(--taken);color:var(--taken-ink);cursor:not-allowed}
+.slot.past{background:var(--past);color:var(--muted);cursor:not-allowed}
+.slot.sel{background:var(--sel-bg);color:var(--sel);font-weight:500;box-shadow:inset 3px 0 0 var(--sel)}
+.slot.now{box-shadow:inset 0 2px 0 var(--accent)}
+
+.sheetwrap{display:flex;flex-direction:column;gap:14px;align-items:center}
+.sheet{background:var(--paper);color:var(--ink);width:100%;max-width:320px;border:1px solid #cfc7c7;border-radius:3px;padding:18px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;box-shadow:0 1px 0 rgba(0,0,0,.08)}
+.sheet .brand{font-weight:600;letter-spacing:.14em;font-size:.8rem;color:#a6192e}
+.sheet .rm{font-size:2rem;font-weight:600;line-height:1.1}
+.sheet p{margin:0;font-size:.85rem}
+.sheet .fine{font-size:.74rem;color:#555}
+.sheet .url{font-family:var(--mono);font-size:.7rem;color:#555}
+.sheet svg{width:170px;height:170px;max-width:100%}
+.phone{background:var(--bezel);border-radius:30px;padding:12px;width:100%;max-width:340px;margin:0 auto}
+.screen{background:var(--surface);border-radius:20px;min-height:460px;display:flex;flex-direction:column;overflow:hidden}
+.screen .bar{background:var(--accent);color:var(--accent-fg);padding:12px 16px;font-weight:500;font-size:.95rem}
+.screen .body{padding:16px;display:flex;flex-direction:column;gap:12px;flex:1}
+.screen .who{font-size:.78rem;color:var(--muted);border-bottom:1px solid var(--line);padding-bottom:10px}
+.screen h3{font-size:1.15rem}
+.cam{background:#0d0b0c;color:#d9d2d3;flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;font-size:.9rem;position:relative}
+.cam .vf{width:150px;height:150px;border:2px solid #fff;border-radius:10px;opacity:.7;margin-bottom:14px}
+.cam .stack{align-items:center}
+.big{width:100%;min-height:50px;font-size:1.05rem}
+
+.pill{display:inline-block;border-radius:10px;padding:1px 9px;font-size:.76rem;font-weight:500;white-space:nowrap}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.pill.info{background:var(--info-bg);color:var(--info)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.mute{background:var(--past);color:var(--muted)}
+
+.mails{display:flex;flex-direction:column}
+.mail{border-bottom:1px solid var(--line)}
+.mail:last-child{border-bottom:0}
+.mail>button{display:grid;grid-template-columns:14px 1fr auto;gap:10px;width:100%;text-align:left;background:none;border:0;padding:12px 16px;align-items:baseline}
+.mail .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);align-self:center}
+.mail .dot.read{background:transparent}
+.mail .sub{font-weight:500;min-width:0}
+.mail .tm{font-family:var(--mono);font-size:.78rem;color:var(--muted);white-space:nowrap}
+.mail .bd{padding:0 16px 16px 40px;display:flex;flex-direction:column;gap:8px;font-size:.92rem}
+.mail .bd p{margin:0}
+.mail .bd a{color:var(--info);text-decoration:underline}
+.empty{padding:28px 18px;color:var(--muted)}
+
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{padding:14px 16px}
+.tile b{display:block;font-size:1.7rem;font-weight:500;font-variant-numeric:tabular-nums;line-height:1.2}
+.tile span{font-size:.8rem;color:var(--muted)}
+.rooms{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.rc{padding:12px 14px;display:flex;flex-direction:column;gap:5px;min-width:0}
+.rc .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.rc .hd b{font-weight:600}
+.rc .hd span{font-size:.75rem;color:var(--muted)}
+.rc .ds{font-size:.82rem;color:var(--muted)}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{text-align:left;padding:8px 12px;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:500}
+.log{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;max-height:240px;overflow-y:auto}
+.log li{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:7px 16px;border-bottom:1px solid var(--line);font-size:.86rem}
+.log li:last-child{border-bottom:0}
+.log time{font-family:var(--mono);font-size:.78rem;color:var(--muted)}
+h2.sec{font-size:1rem;padding:14px 16px 4px}
+.guide{padding:14px 18px}
+.guide summary{cursor:pointer;font-weight:500}
+.guide ol{margin:10px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:9px 16px;border-radius:4px;font-size:.88rem;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);z-index:20}
+#toast.on{opacity:1}
+
+@media (max-width:760px){
+  .two{grid-template-columns:minmax(0,1fr)}
+  .top p{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+<style>body{margin:0}[hidden]{display:none!important}img{max-width:100%}</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>Sub Room Booking</h1>
+    <span class="tag">Prototype</span>
+    <p>Simulates the improved booking, QR check-in and automatic emails</p>
+  </header>
+
+  <section class="card demo" aria-label="Demo controls">
+    <div class="dbar">
+      <span class="dtag">Demo controls</span>
+      <span class="dclock"><small>Simulated time</small><span class="t" id="clk">2:40 PM</span></span>
+      <button class="btn primary small" id="playBtn" data-act="play">Play</button>
+      <button class="btn small" id="demoTog" data-act="toggledemo" aria-expanded="false" aria-controls="dpanel">Show all controls</button>
+    </div>
+    <div class="dpanel" id="dpanel" hidden>
+      <div class="ctrls">
+        <div class="grp"><span class="lab">Clock</span>
+          <button class="btn" data-act="step" data-n="1">+1 min</button>
+          <button class="btn" data-act="step" data-n="5">+5 min</button>
+          <button class="btn" data-act="step" data-n="15">+15 min</button>
+          <select id="speed" aria-label="Play speed" style="width:auto"><option value="1">1 min per second</option><option value="5">5 min per second</option></select>
+        </div>
+        <div class="grp"><span class="lab">Student</span><div class="seg" id="userSeg"></div></div>
+        <div class="grp"><span class="lab">Mode</span><div class="seg" id="modeSeg"></div></div>
+        <div class="grp"><button class="btn" data-act="reset">Reset demo</button></div>
+      </div>
+      <p class="note" id="modeNote"></p>
+    </div>
+  </section>
+
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <div class="crumb"><a href="#" onclick="return false">Home</a><span>Logout</span></div>
+  <main id="view"></main>
+
+  <details class="card guide">
+    <summary>How to try this demo</summary>
+    <ol>
+      <li>Open <b>Book a room</b>, search 3:15 PM to 4:15 PM (add attendees or amenities if you like), select Room 4003 from the results and press Book room. The confirmation email appears in <b>Email inbox</b>. Times now go in steps of 15 minutes.</li>
+      <li>Press Play or +5 min. At 2:45 PM the 30-minute reminder arrives. A booking made less than 30 minutes before its start gets no reminder.</li>
+      <li>Open <b>Scan QR at the room</b>, pick Room 4003 and scan. Before 3:05 PM it says when check-in opens. From 3:05 PM the Check in button appears.</li>
+      <li>Skip check-in instead: the warning arrives at 3:25 PM and the room is released at 3:30 PM (Full launch). In Soft launch the warning is sent but the booking stays.</li>
+      <li>Switch the student to Jordan Lee. Jordan has an example booking (Room 4005, 3:00 PM) that nobody checks in to. Play the clock to 3:15 PM to see the warning at 3:10 PM and the cancellation email at 3:15 PM in <b>Email inbox</b>, then search 3:00 PM to 3:30 PM in <b>Book a room</b> to see Room 4005 listed again.</li>
+    </ol>
+  </details>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+const DS=7*60, DE=22*60, MAXMIN=180;
+const USERS={alex:{name:'Alex Chen',email:'alex.chen@sfu.ca'},jordan:{name:'Jordan Lee',email:'jordan.lee@sfu.ca'},sam:{name:'Sam Wong',email:'sam.wong@sfu.ca'}};
+const RIDS=['4001','4003','4005','4101','4103','4105','4107','4311','4313','4315','4317','4322','4324','4325','4326'];
+const ROOMS=RIDS.map((id,i)=>({id,av:[1,2,4].includes(i%5),wb:[0,1,3,4].includes(i%5)}));
+const amenTxt=r=>[r.av?'AV equipped':'',r.wb?'Whiteboard equipped':''].filter(Boolean).join(', ')||'None';
+const LABEL={booked:'Booked',checkedin:'Checked in',checkedout:'Checked out',completed:'Completed',missed:'No-show (soft launch)',cancelled:'Cancelled',autocancelled:'Auto-cancelled'};
+const PILL={booked:'warn',checkedin:'info',checkedout:'mute',completed:'mute',missed:'bad',cancelled:'mute',autocancelled:'bad'};
+let S;
+
+const $=s=>document.querySelector(s);
+const fmt=m=>{m=Math.round(m);const h=Math.floor(m/60),mm=m%60;return (h%12||12)+':'+String(mm).padStart(2,'0')+' '+(h>=12?'PM':'AM');};
+const hourLbl=m=>{const h=Math.floor(m/60);return (h%12||12)+' '+(h>=12?'PM':'AM');};
+const dur=m=>{const h=Math.floor(m/60),r=m%60;return h&&r?h+' h '+r+' min':h?h+' h':r+' min';};
+const isActive=b=>b.status==='booked'||b.status==='checkedin';
+const counted=b=>b.status!=='cancelled'&&b.status!=='autocancelled';
+const taken=(room,m)=>S.bookings.some(b=>isActive(b)&&b.room===room&&m>=b.start&&m<b.end);
+const usedMin=u=>S.bookings.filter(b=>b.user===u&&counted(b)).reduce((a,b)=>a+(b.end-b.start),0);
+const rangeTxt=b=>fmt(b.start)+' to '+fmt(b.end);
+
+function init(){
+  S={now:14*60+40,mode:'full',user:'alex',tab:'book',room:'4003',start:null,end:null,step:'search',view:'map',rq:null,q:{from:null,to:null,att:'',av:false,wb:false},scanRoom:'4003',scanned:false,
+     bookings:[],emails:[],log:[],nid:1,eid:1,playing:false,speed:1,open:null,timer:null};
+  add({room:'4005',user:'jordan',start:15*60,end:16*60,remind:true,reminded:true});
+  add({room:'4101',user:'sam',start:14*60+30,end:15*60+30,status:'checkedin',remind:true,reminded:true,warned:true});
+  add({room:'4311',user:'jordan',start:16*60,end:17*60+30,remind:true});
+  add({room:'4322',user:'sam',start:15*60+30,end:16*60+30,remind:true});
+  S.log.unshift({t:S.now,x:'Demo started with 4 example bookings from other students.'});
+}
+function add(o){const b=Object.assign({id:S.nid++,status:'booked',remind:false,reminded:false,warned:false,restored:false,missed:false,created:S.now-120},o);S.bookings.push(b);return b;}
+function mail(user,kind,subject,lines,bid){S.emails.unshift({id:S.eid++,user,kind,subject,lines,bid,time:S.now,read:false});}
+function logit(x){S.log.unshift({t:S.now,x});}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),2600);}
+
+function confirmMail(b){
+  const l=['Your room is booked.','Room: '+b.room,'Time: '+rangeTxt(b),
+    'On the day, scan the QR code on the table to check in. Check-in opens at '+fmt(b.start-10)+'.'];
+  l.push(S.mode==='full'?'Please check in by '+fmt(b.start+15)+'. If you have not checked in by then, the room is released for other students.'
+    :'Soft launch: you will get reminders and warnings, but rooms are not released automatically yet.');
+  mail(b.user,'confirm','Booking confirmed: Room '+b.room+', '+fmt(b.start),l,b.id);
+}
+function remindMail(b){
+  mail(b.user,'remind','Reminder: Room '+b.room+' at '+fmt(b.start),['You have a booking in 30 minutes.','Room: '+b.room,'Time: '+rangeTxt(b),'When you arrive, scan the QR code on the table to check in.','If you can\'t make it, use <a href="#" onclick="return false" data-act="cancel" data-id="'+b.id+'">this link</a> to cancel your booking.'],b.id);
+}
+function warnMail(b){
+  const l=['You have not checked in to Room '+b.room+' yet.'];
+  l.push(S.mode==='full'?'The booking will be cancelled automatically at '+fmt(b.start+15)+' if you do not check in. Scan the QR code on the table to keep the room.'
+    :'Soft launch: your booking will not be cancelled this time. In full launch it would be released at '+fmt(b.start+15)+'.');
+  mail(b.user,'warn','Check in now: Room '+b.room+' will be released at '+fmt(b.start+15),l,b.id);
+}
+function cancelMail(b,who){
+  mail(b.user,'cancel',who==='staff'?'Booking cancelled by SFSS staff: Room '+b.room:'Booking cancelled: Room '+b.room+' was not checked in',
+    who==='staff'?['SFSS staff cancelled your booking for Room '+b.room+', '+rangeTxt(b)+'.']
+    :['Your booking for Room '+b.room+' ('+rangeTxt(b)+') was cancelled because you did not check in within 15 minutes of the start time.','The room is available for other students. You can book again on the booking website.'],b.id);
+}
+
+function processMinute(){
+  for(const b of S.bookings){
+    if(b.status==='booked'){
+      const u=USERS[b.user];
+      if(b.remind&&!b.reminded&&S.now>=b.start-30){b.reminded=true;remindMail(b);logit('Reminder sent to '+u.name+' (Room '+b.room+', starts '+fmt(b.start)+').');}
+      if(!b.warned&&S.now>=b.start+10){b.warned=true;warnMail(b);logit('Check-in warning sent to '+u.name+' (Room '+b.room+').');}
+      if(S.now>=b.start+15&&!b.restored){
+        if(S.mode==='full'){b.status='autocancelled';cancelMail(b,'auto');logit('Room '+b.room+' auto-cancelled for '+u.name+' and set back to Available.');}
+        else if(!b.missed){b.missed=true;logit('Soft launch: Room '+b.room+' ('+u.name+') would have been auto-cancelled now.');}
+      }
+    }
+    if(S.now>=b.end){
+      if(b.status==='booked')b.status=b.missed?'missed':'completed';
+      else if(b.status==='checkedin')b.status='completed';
+    }
+  }
+}
+function advance(n){
+  for(let i=0;i<n;i++){if(S.now>=23*60){pause();break;}S.now++;processMinute();}
+  renderClock();renderTabs();renderView(true);
+}
+function pause(){S.playing=false;clearInterval(S.timer);renderClock();}
+function play(){
+  if(S.playing){pause();return;}
+  S.playing=true;S.timer=setInterval(()=>advance(S.speed),1000);renderClock();
+}
+
+function renderClock(){
+  $('#clk').textContent=fmt(S.now);
+  $('#playBtn').textContent=S.playing?'Pause':'Play';
+  $('#userSeg').innerHTML=['alex','jordan'].map(k=>'<button data-act="user" data-v="'+k+'" aria-pressed="'+(S.user===k)+'">'+USERS[k].name+'</button>').join('');
+  $('#modeSeg').innerHTML=[['soft','Soft launch'],['full','Full launch']].map(m=>'<button data-act="mode" data-v="'+m[0]+'" aria-pressed="'+(S.mode===m[0])+'">'+m[1]+'</button>').join('');
+  $('#modeNote').textContent=S.mode==='full'
+    ?'Full launch: warnings are sent 10 minutes after the start time and the room is released 15 minutes after it if nobody has checked in.'
+    :'Soft launch: all rooms have QR sheets and warnings are sent, but nothing is cancelled automatically. Students get time to learn the process.';
+}
+function renderTabs(){
+  const unread=S.emails.filter(e=>e.user===S.user&&!e.read).length;
+  const T=[['book','Book a room'],['scan','Scan QR at the room'],['inbox','Email inbox'+(unread?'<span class="badge">'+unread+'</span>':'')]];
+  $('#tabs').innerHTML=T.map(t=>'<button role="tab" data-act="tab" data-v="'+t[0]+'" aria-selected="'+(S.tab===t[0])+'">'+t[1]+'</button>').join('');
+}
+
+function renderView(fromTick){
+  if(fromTick&&document.activeElement&&document.activeElement.tagName==='SELECT'&&document.activeElement.id!=='speed')return;
+  const v=$('#view');
+  if(S.tab==='book')v.innerHTML=bookHTML();
+  else if(S.tab==='scan')v.innerHTML=scanHTML();
+  else v.innerHTML=inboxHTML();
+  if(S.tab==='book')fixScroll();
+}
+
+let gridScroll=null;
+function fixScroll(){
+  const g=$('#grid');if(!g)return;
+  if(gridScroll==null){const target=Math.max(DS,Math.floor(S.now/15)*15-60);gridScroll=((target-DS)/15)*24;}
+  g.scrollTop=gridScroll;
+  g.addEventListener('scroll',()=>{gridScroll=g.scrollTop;},{passive:true});
+}
+
+function selOpts(arr,cur,fmtf){return '<option value="">(Select one)</option>'+arr.map(m=>'<option value="'+m+'"'+(m===cur?' selected':'')+'>'+fmtf(m)+'</option>').join('');}
+function bookHTML(){return S.step==='detail'?detailHTML():S.step==='results'?searchHTML()+resultsHTML():searchHTML();}
+function searchHTML(){
+  const q=S.q,left=MAXMIN-usedMin(S.user);
+  const first=Math.max(DS,Math.ceil(S.now/15)*15);
+  const froms=[];for(let m=first;m<DE;m+=15)froms.push(m);
+  const tos=[];if(q.from!=null)for(let e=q.from+15;e<=DE&&e-q.from<=left;e+=15)tos.push(e);
+  return '<div class="card pad stack"><h2 class="ph">Search for room availability</h2>'
+   +'<div class="sgrid"><div class="field b"><label for="qDate">Select a date:</label><input type="text" id="qDate" value="2026-11-23" readonly></div>'
+   +'<div class="field b"><label for="qFrom">Time:</label><div style="display:flex;gap:8px;align-items:center"><select id="qFrom">'+selOpts(froms,q.from,m=>fmt(m).toLowerCase())+'</select><span>to</span><select id="qTo"'+(q.from==null?' disabled':'')+'>'+selOpts(tos,q.to,m=>fmt(m).toLowerCase())+'</select></div></div>'
+   +'<div class="field b"><label for="qAtt">Number of Expected Attendees:</label><input type="text" id="qAtt" inputmode="numeric" value="'+q.att+'"></div></div>'
+   +'<div class="field b"><span class="lt">Amenities:</span><label class="chk"><input type="checkbox" id="qAv"'+(q.av?' checked':'')+'><b>AV Equipped</b></label><label class="chk"><input type="checkbox" id="qWb"'+(q.wb?' checked':'')+'><b>Whiteboard Equipped</b></label></div>'
+   +'<div><button class="btn primary up" data-act="search">Search for rooms</button></div>'
+   +'<p class="muted small" style="margin:0">Signed in as '+USERS[S.user].email+'. Time slots start every 15 minutes. You can book up to 3 hours a day ('+dur(Math.max(left,0))+' left).</p></div>';
+}
+const MAPR={'4001':[24,24,96,56],'4003':[24,84,96,56],'4005':[24,144,96,56],'4101':[150,250,66,62],'4103':[222,250,66,62],'4105':[294,250,66,62],'4107':[366,250,66,62],
+ '4326':[24,520,96,52],'4325':[24,576,96,52],'4324':[24,632,96,52],'4322':[24,688,96,52],'4311':[520,520,96,52],'4313':[520,576,96,52],'4315':[520,632,96,52],'4317':[520,688,96,52]};
+const ZONES=[['4200 Boardroom',360,24,256,176],['Offices',140,24,210,176],['Board office',150,324,282,100],['4100 Lounge',448,240,168,90],['4210 Lounge',448,340,168,130],['Elevators and washrooms',150,444,200,56],['4300 Lounge',140,520,370,220]];
+function roomStat(r,rq){
+  if((rq.av&&!r.av)||(rq.wb&&!r.wb))return 'none';
+  let free=0,tot=0;for(let m=rq.from;m<rq.to;m+=15){tot++;if(!taken(r.id,m))free++;}
+  return free===tot?'avail':free>0?'partial':'unavail';
+}
+const STX={avail:'Available',partial:'Partial availability',unavail:'Unavailable',none:'Not available for booking'};
+const STP={avail:'ok',partial:'warn',unavail:'bad'};
+function mapSVG(stats){
+  let d='<rect x="10" y="10" width="620" height="740" fill="none" stroke="var(--muted)" stroke-width="2"/>';
+  ZONES.forEach(z=>{d+='<rect x="'+z[1]+'" y="'+z[2]+'" width="'+z[3]+'" height="'+z[4]+'" fill="none" stroke="var(--line)" stroke-dasharray="5 4"/><text x="'+(z[1]+z[3]/2)+'" y="'+(z[2]+z[4]/2+4)+'" text-anchor="middle" font-size="12" fill="var(--muted)">'+z[0]+'</text>';});
+  ROOMS.forEach((r,i)=>{
+    const g=MAPR[r.id],st=stats[i],click=st==='avail'||st==='partial';
+    d+='<g class="rm st-'+st+'"'+(click?' tabindex="0" role="button" data-act="choose" data-id="'+r.id+'"':'')+' aria-label="Room '+r.id+', '+STX[st]+'"><rect x="'+g[0]+'" y="'+g[1]+'" width="'+g[2]+'" height="'+g[3]+'" rx="2"/><text x="'+(g[0]+g[2]/2)+'" y="'+(g[1]+g[3]/2-1)+'" text-anchor="middle" font-size="14" font-weight="600">'+r.id+'</text><text x="'+(g[0]+g[2]/2)+'" y="'+(g[1]+g[3]/2+14)+'" text-anchor="middle" font-size="10">Mtg room</text></g>';
+  });
+  return '<div class="mapbox"><svg viewBox="0 0 640 760" role="group" aria-label="Floor 4 map">'+d+'</svg></div>';
+}
+function resultsHTML(){
+  const rq=S.rq;if(!rq)return '';
+  const att=parseInt(rq.att,10),tooMany=rq.att!==''&&(!(att>=1)||att>6);
+  const stats=ROOMS.map(r=>tooMany?'none':roomStat(r,rq));
+  let h='<div class="card pad stack"><h2 class="ph">Search results</h2>';
+  if(tooMany)return h+'<p style="margin:0">Our rooms hold 4 to 6 people. Enter a number from 1 to 6 and search again.</p></div>';
+  h+='<div class="vt"><button data-act="view" data-v="list" aria-pressed="'+(S.view==='list')+'">List view</button><span>/</span><button data-act="view" data-v="map" aria-pressed="'+(S.view==='map')+'">Map view</button></div>'
+    +'<p style="margin:0" class="small">Click on a room to view room details. Results for '+fmt(rq.from).toLowerCase()+' to '+fmt(rq.to).toLowerCase()+' on 2026-11-23.</p>'
+    +'<div class="field b"><span class="lt">Filter by floor</span><div class="floors"><button disabled>1st</button><button disabled>2nd</button><button disabled>3rd</button><button class="on" aria-pressed="true"><i class="dot" style="background:var(--free-ink)"></i>4th</button><button disabled>5th</button><button disabled>Forum chambers</button></div><span class="muted small">Only the 4th floor is part of this prototype.</span></div>'
+    +'<div class="field b"><span class="lt">Legend</span><div class="legend"><span><i class="dot" style="background:var(--free-ink)"></i>Available</span><span><i class="dot" style="background:var(--warn)"></i>Partial availability</span><span><i class="dot" style="background:var(--taken-ink)"></i>Unavailable</span></div><span class="muted small">Rooms that are not colour coded are not available for booking.</span></div>';
+  if(S.view==='map')h+=mapSVG(stats);
+  else{
+    const rows=ROOMS.map((r,i)=>stats[i]==='none'?'':'<div class="res"><div><b>Room '+r.id+'</b><div class="muted small">Floor 4, 4 to 6 people. '+amenTxt(r)+'</div></div><div style="display:flex;gap:10px;align-items:center"><span class="pill '+STP[stats[i]]+'">'+STX[stats[i]]+'</span>'+(stats[i]==='unavail'?'':'<button class="btn primary small up" data-act="choose" data-id="'+r.id+'">Select</button>')+'</div></div>').join('');
+    h+='<div class="listbox">'+(rows||'<div class="empty">No rooms match these amenities.</div>')+'</div>';
+  }
+  h+='<div class="fine muted small"><b>Self serve small meeting rooms:</b><br>Self serve bookings are limited to 3 hrs/day and 6 hrs/week.<br>Partial availability means that a portion of the time you selected is not available. Adjust your time request to find full availability.</div></div>';
+  return h;
+}
+function detailHTML(){
+  const left=MAXMIN-usedMin(S.user);
+  const first=Math.max(DS,Math.ceil(S.now/15)*15);
+  const starts=[];for(let m=first;m<DE;m+=15)if(!taken(S.room,m))starts.push(m);
+  if(S.start!=null&&!starts.includes(S.start)){S.start=null;S.end=null;}
+  const ends=[];
+  if(S.start!=null){
+    for(let e=S.start+15;e<=DE&&e-S.start<=left;e+=15){if(taken(S.room,e-15))break;ends.push(e);}
+    if(!ends.includes(S.end))S.end=ends.includes(S.start+60)?S.start+60:(ends.length?ends[0]:null);
+  }
+  const room=ROOMS.find(r=>r.id===S.room);
+  let rows='';
+  for(let m=DS;m<DE;m+=15){
+    const selOn=S.start!=null&&S.end!=null&&m>=S.start&&m<S.end;
+    let cls,tag='div',attrs='';
+    if(m<S.now&&!taken(S.room,m)){cls='past';}
+    else if(m<S.now){cls='taken';}
+    else if(taken(S.room,m)){cls='taken';}
+    else{cls='free';tag='button';attrs=' data-act="pick" data-m="'+m+'"';}
+    if(selOn)cls='sel';
+    const hr=m%60===0;
+    const nowRow=m<=S.now&&S.now<m+15?' now':'';
+    const txt=cls==='taken'?'Booked':cls==='sel'?'Your selection':'';
+    rows+='<div class="row'+(hr?' hr':'')+'"><div class="lbl'+(hr?' h':'')+'">'+(hr?hourLbl(m):':'+String(m%60).padStart(2,'0'))+'</div><'+tag+' class="slot '+cls+nowRow+'"'+attrs+'>'+txt+'</'+tag+'></div>';
+  }
+  const sum=S.start!=null&&S.end!=null
+    ?'<div class="msg">'+fmt(S.start)+' to '+fmt(S.end)+' ('+dur(S.end-S.start)+'). After this booking you will have used '+dur(usedMin(S.user)+(S.end-S.start))+' of 3 h today.</div>'
+    :(left<=0?'<div class="msg warn">You have reached the 3-hour daily limit. Cancel a booking to book another slot.</div>':'<div class="msg">Choose a start time, or click a green slot in the calendar.</div>');
+  return '<div class="two"><div class="card pad stack">'
+   +'<div><h2 style="font-size:1.05rem">Room details</h2><p class="muted small" style="margin:4px 0 0;line-height:1.7">Room selected: '+room.id+'<br>Floor: 4<br>Capacity: 4 to 6 people<br>Amenities: '+amenTxt(room)+' (example)<br>Booking type: Approval not required<br>Date: Mon Nov 23, 2026</p></div>'
+   +'<div class="field"><label for="selRoom">Room</label><select id="selRoom">'+ROOMS.map(r=>'<option value="'+r.id+'"'+(r.id===S.room?' selected':'')+'>Room '+r.id+'</option>').join('')+'</select></div>'
+   +'<div class="field"><label for="selStart">Start time</label><select id="selStart"><option value="">(Select one)</option>'+starts.map(m=>'<option value="'+m+'"'+(m===S.start?' selected':'')+'>'+fmt(m)+'</option>').join('')+'</select></div>'
+   +'<div class="field"><label for="selEnd">End time</label><select id="selEnd"'+(S.start==null?' disabled':'')+'><option value="">(Select one)</option>'+ends.map(m=>'<option value="'+m+'"'+(m===S.end?' selected':'')+'>'+fmt(m)+'</option>').join('')+'</select></div>'
+   +sum
+   +'<button class="btn primary up" data-act="book"'+(S.start!=null&&S.end!=null?'':' disabled')+'>Book room</button><button class="btn up" data-act="back">Back to results</button>'
+   +'<p class="muted small" style="margin:0">Signed in as '+USERS[S.user].email+'. Time slots start every 15 minutes. A slot that has already started cannot be booked.</p>'
+   +'</div><div class="card pad stack"><div><h2 style="font-size:1.05rem">Room availability, Room '+S.room+'</h2></div>'
+   +'<div class="legend"><span><i style="background:var(--free)"></i>Available</span><span><i style="background:var(--taken)"></i>Booked</span><span><i style="background:var(--past)"></i>Already passed</span><span><i style="background:var(--sel-bg)"></i>Your selection</span></div>'
+   +'<div class="grid" id="grid">'+rows+'</div></div></div>';
+}
+
+function qrSvg(seed){
+  let s=0;for(const c of seed)s=(s*31+c.charCodeAt(0))>>>0;
+  const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296;};
+  const N=25,cell=8;let d='';
+  const finder=(x,y)=>{d+='<rect x="'+x*cell+'" y="'+y*cell+'" width="'+7*cell+'" height="'+7*cell+'" fill="#151112"/><rect x="'+(x+1)*cell+'" y="'+(y+1)*cell+'" width="'+5*cell+'" height="'+5*cell+'" fill="#fff"/><rect x="'+(x+2)*cell+'" y="'+(y+2)*cell+'" width="'+3*cell+'" height="'+3*cell+'" fill="#151112"/>';};
+  const inF=(x,y)=>(x<8&&y<8)||(x>N-9&&y<8)||(x<8&&y>N-9);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(!inF(x,y)&&rnd()>.52)d+='<rect x="'+x*cell+'" y="'+y*cell+'" width="'+cell+'" height="'+cell+'" fill="#151112"/>';}
+  finder(0,0);finder(N-7,0);finder(0,N-7);
+  return '<svg viewBox="0 0 '+N*cell+' '+N*cell+'" role="img" aria-label="QR code for Room '+seed+'"><rect width="'+N*cell+'" height="'+N*cell+'" fill="#fff"/>'+d+'</svg>';
+}
+
+function scanState(){
+  const mine=S.bookings.filter(b=>b.user===S.user&&b.room===S.scanRoom&&isActive(b)&&S.now<b.end).sort((a,b)=>a.start-b.start);
+  const b=mine[0];
+  if(b){
+    if(b.status==='checkedin')return{k:'out',b};
+    if(S.now>=b.start-10)return{k:'in',b};
+    return{k:'early',b};
+  }
+  const rel=S.bookings.filter(x=>x.user===S.user&&x.room===S.scanRoom&&x.status==='autocancelled'&&S.now<x.end).pop();
+  return{k:'none',rel};
+}
+function scanHTML(){
+  const st=scanState();
+  let screen;
+  if(!S.scanned){
+    screen='<div class="cam"><div class="stack"><div class="vf"></div><span>Point the camera at the QR code on the table</span></div></div>';
+  }else{
+    let inner='';
+    if(st.k==='in'){
+      inner='<h3>Check in to Room '+S.scanRoom+'</h3><p class="muted small" style="margin:0">Your booking: '+rangeTxt(st.b)+'.</p><p class="small" style="margin:0">Check in by '+fmt(st.b.start+15)+' or the room will be released.</p>'
+        +(S.mode==='soft'?'<p class="small muted" style="margin:0">Soft launch: rooms are not released automatically yet.</p>':'')
+        +'<button class="btn primary big" data-act="checkin" data-id="'+st.b.id+'">Check in room '+S.scanRoom+'</button>';
+    }else if(st.k==='early'){
+      inner='<h3>Room '+S.scanRoom+'</h3><p style="margin:0">Check-in opens at '+fmt(st.b.start-10)+'.</p><p class="muted small" style="margin:0">Your booking: '+rangeTxt(st.b)+'.</p>';
+    }else if(st.k==='out'){
+      inner='<h3>You are checked in</h3><p style="margin:0">Room '+S.scanRoom+' is yours until '+fmt(st.b.end)+'.</p><p class="muted small" style="margin:0">Leaving early? Release the room so another student can use it.</p>'
+        +'<button class="btn big" data-act="checkout" data-id="'+st.b.id+'">Check out / Release room</button>';
+    }else{
+      inner='<h3>Room '+S.scanRoom+'</h3><p style="margin:0">You don\'t have a booking for Room '+S.scanRoom+' right now.</p>'
+        +(st.rel?'<p class="small" style="margin:0;color:var(--bad)">Your booking ('+rangeTxt(st.rel)+') was released because it was not checked in.</p>':'')
+        +'<p class="small" style="margin:0">If you want to book the room, please <a href="#" data-act="gobook" data-id="'+S.scanRoom+'" style="color:var(--info)">visit this page</a>.</p>';
+    }
+    screen='<div class="body"><div class="who">Signed in with SFU login and 2-step verification<br>'+USERS[S.user].email+'</div>'+inner+'</div>';
+  }
+  return '<div class="two" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"><div class="card pad sheetwrap">'
+   +'<div class="field" style="width:100%;max-width:320px"><label for="selScan">Which room are you standing in?</label><select id="selScan">'+ROOMS.map(r=>'<option value="'+r.id+'"'+(r.id===S.scanRoom?' selected':'')+'>Room '+r.id+'</option>').join('')+'</select></div>'
+   +'<div class="sheet"><span class="brand">SFSS SUB</span><span class="rm">Room '+S.scanRoom+'</span>'+qrSvg(S.scanRoom)
+   +'<span class="url">sfss-sub.example/r/'+S.scanRoom+'</span>'
+   +'<p>Please scan the QR code to check in before using the room.</p><p>Scan the QR code to check out if you leave early.</p>'
+   +'<p class="fine">Check in within 15 minutes of your booking start time, or the room will be released.</p>'
+   +'<p class="fine">If someone is using a room you booked, check in and contact SFSS staff.</p></div>'
+   +'<button class="btn primary" data-act="scan"'+(S.scanned?' disabled':'')+'>'+(S.scanned?'Scanned':'Scan with phone camera')+'</button>'
+   +'<p class="muted small" style="margin:0;text-align:center;max-width:320px">This is the printed sheet taped to the table, inside a clear sheet protector. The QR code here is a stand-in. Use the Scan button to simulate scanning.</p></div>'
+   +'<div class="phone"><div class="screen"><div class="bar">SFSS Sub Room Check-in</div>'+screen+'</div></div></div>';
+}
+
+function inboxHTML(){
+  const list=S.emails.filter(e=>e.user===S.user);
+  if(!list.length)return '<div class="card empty">No emails yet for '+USERS[S.user].email+'. Book a room to receive the confirmation.</div>';
+  return '<div class="card mails">'+list.map(e=>{
+    const b=S.bookings.find(x=>x.id===e.bid);
+    const open=S.open===e.id;
+    let body='';
+    if(open){
+      body='<div class="bd">'+e.lines.map(l=>'<p>'+l+'</p>').join('')
+        +(b&&b.status==='booked'&&e.kind!=='cancel'?'<div><button class="btn small" data-act="cancel" data-id="'+b.id+'">Cancel this booking</button></div>':'')
+        +'<p class="muted small">To: '+USERS[e.user].email+'. From: SFSS Sub Bookings.</p></div>';
+    }
+    return '<div class="mail"><button data-act="readmail" data-id="'+e.id+'" aria-expanded="'+open+'"><span class="dot'+(e.read?' read':'')+'"></span><span class="sub">'+e.subject+'</span><span class="tm">'+fmt(e.time)+'</span></button>'+body+'</div>';
+  }).join('')+'</div>';
+}
+
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el)return;
+  const a=el.dataset.act,id=+el.dataset.id;
+  const bk=S.bookings.find(b=>b.id===id);
+  if(a==='tab'){S.tab=el.dataset.v;renderTabs();renderView();}
+  else if(a==='play')play();
+  else if(a==='toggledemo'){const d=$('#dpanel');d.hidden=!d.hidden;el.setAttribute('aria-expanded',String(!d.hidden));el.textContent=d.hidden?'Show all controls':'Hide controls';}
+  else if(a==='step')advance(+el.dataset.n);
+  else if(a==='reset'){pause();init();gridScroll=null;$('#speed').value='1';renderClock();renderTabs();renderView();toast('Demo reset to 2:40 PM.');}
+  else if(a==='user'){S.user=el.dataset.v;S.start=null;S.end=null;S.scanned=false;renderClock();renderTabs();renderView();}
+  else if(a==='mode'){S.mode=el.dataset.v;logit('Mode changed to '+(S.mode==='full'?'Full launch (auto-cancel on).':'Soft launch (auto-cancel off).'));renderClock();renderView();}
+  else if(a==='search'){if(S.q.from==null||S.q.to==null){toast('Choose a start and end time first.');return;}S.rq=Object.assign({},S.q);S.step='results';renderView();}
+  else if(a==='view'){S.view=el.dataset.v;renderView();}
+  else if(a==='back'){S.step=S.rq?'results':'search';renderView();}
+  else if(a==='choose'){S.room=el.dataset.id;S.start=S.rq.from;S.end=S.rq.to;S.step='detail';gridScroll=null;renderView();}
+  else if(a==='pick'){const m=+el.dataset.m;S.start=m;S.end=null;renderView();}
+  else if(a==='book'){
+    if(S.start==null||S.end==null)return;
+    const b=add({room:S.room,user:S.user,start:S.start,end:S.end,created:S.now,remind:S.start-S.now>=30});
+    confirmMail(b);logit(USERS[S.user].name+' booked Room '+b.room+', '+rangeTxt(b)+'.');
+    toast('Booked. Confirmation email sent to '+USERS[S.user].email+'.');S.start=null;S.end=null;renderTabs();renderView();
+  }
+  else if(a==='cancel'){
+    if(!bk||!isActive(bk))return;
+    bk.status='cancelled';
+    logit(USERS[bk.user].name+' cancelled Room '+bk.room+' ('+rangeTxt(bk)+'). Room is Available again.');
+    toast('Booking cancelled. The room is available again.');renderTabs();renderView();
+  }
+  else if(a==='scan'){S.scanned=true;renderView();}
+  else if(a==='checkin'){bk.status='checkedin';logit(USERS[bk.user].name+' checked in to Room '+bk.room+'.');toast('Checked in. Enjoy the room.');renderView();}
+  else if(a==='checkout'){bk.status='checkedout';bk.end=Math.max(bk.start,S.now);logit(USERS[bk.user].name+' checked out of Room '+bk.room+'. Room is Available again.');toast('Room released.');renderView();}
+  else if(a==='gobook'){e.preventDefault();S.room=el.dataset.id;S.start=null;S.end=null;S.step='detail';gridScroll=null;S.tab='book';renderTabs();renderView();}
+  else if(a==='readmail'){const m=S.emails.find(x=>x.id===id);m.read=true;S.open=S.open===id?null:id;renderTabs();renderView();}
+});
+document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('g.rm[data-act]')){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));}});
+document.addEventListener('change',e=>{
+  const id=e.target.id;
+  if(id==='selRoom'){S.room=e.target.value;S.start=null;S.end=null;renderView();}
+  else if(id==='selStart'){S.start=e.target.value?+e.target.value:null;S.end=null;renderView();}
+  else if(id==='selEnd'){S.end=e.target.value?+e.target.value:null;renderView();}
+  else if(id==='qFrom'){S.q.from=e.target.value?+e.target.value:null;S.q.to=null;renderView();}
+  else if(id==='qTo'){S.q.to=e.target.value?+e.target.value:null;}
+  else if(id==='qAtt'){S.q.att=e.target.value.trim();}
+  else if(id==='qAv'){S.q.av=e.target.checked;}
+  else if(id==='qWb'){S.q.wb=e.target.checked;}
+  else if(id==='selScan'){S.scanRoom=e.target.value;S.scanned=false;renderView();}
+  else if(id==='speed'){S.speed=+e.target.value;}
+});
+
+init();renderClock();renderTabs();renderView();
+})();
+</script>
+
+</body>
+</html>
